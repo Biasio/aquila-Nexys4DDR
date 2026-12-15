@@ -84,3 +84,11 @@ tb/ci/log/
 tb/ci/log.bak/
 tb/ci/torture_log/
 tb/ci/torture_log.bak/
+
+
+build/
+.Xil/
+vivado*.log
+vivado*.jou
+
+*.elf

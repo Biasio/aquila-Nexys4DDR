@@ -1,58 +1,48 @@
-# The Aquila SoC
-Aquila is an open-source 32-bit RISC-V RV32IMA compliant processor core for Xilinx FPGAs, released under the BSD-3-Clause Licence. The processor core is encapsulated as a reusable IP for Xilinx Vivado EDA tools. You can use the Vivado IP Integrator to integrate Aquila with other IPs in IP catalog to create an application-specific processor SoC.
+# Aquila RISC-V SoC — Digilent Nexys A7-100T Port
 
-![](docs/aquila_soc.jpg)
+Fork of the [Aquila 32-bit RISC-V (RV32IMA) SoC](https://github.com/eisl-nctu/aquila-cpu-RISCV32) adapted for the **Digilent Nexys A7-100T** (`xc7a100tcsg324-1`).
 
-Currently, the microarchitecture of Aquila implements the classical five-stage pipeline RISC architecture with in-order execution. Since Aquila is intended for HW-SW codesigned intelligent systems, heavy-lifting tasks will be handled by domain-specific accelerators. System-level stability and full-featured OS support will be the focus of our development for now.
+For core microarchitecture, memory map, and peripheral details, see the upstream repository and [`docs/`](docs/).
 
-Aquila is designed for intelligent system SoCs for Xilinx FPGAs. The default behavior of the Aquila SoC, when configured into a Xilinx FPGA, is to execute a boot code stored in pre-initialized on-chip memory, which load a binary executable (ELF file) from the Host PC through the UART connection. We will provide different boot ROMs in the future to boot the system from other devices (such as the SD card) to facilitate the design of a turn-key system.
+## Additions to Upstream
 
-# Specification
-The current version of Aquila is 1.2, with the following specification:
+* **`hw/build_xc7a100tcsg324-1.tcl`** — Vivado batch build script targeting `xc7a100tcsg324-1` with an entry-point guard so parent SoC projects can `source` it directly.
+* **`hw/Makefile`** — Headless synthesis/implementation, JTAG SRAM programming, and Quad-SPI flash targets.
+* **`sw/scripts/uart_upload.py`** — Zero-dependency Python uploader to send compiled `.elf` binaries to `uartboot` over UART (115200 8N1) and stream serial output.
 
-- RV32IMA ISA-compliant.
-- CSRs & related instructions for M mode.
-- Embedded 64KB tightly-coupled on-chip memory (TCM).
-- L1 data and instruction caches.
-- CLINT for standard timer interrupts.
-- The RTL model written in Verilog.
-- SD card I/O support.
-- Multi-threading RTOS support (FreeRTOS).
-- [Networking support](https://github.com/eisl-nctu/aquila-net).
-- SV32 MMU support (to be released soon).
-- Full M, S, U modes support in CSRs (to be released soon).
-- Multi-core support with coherent data cache controller (not in the released RTL model yet).
+## Hardware Build & Flashing
 
-# Performance
-On Xilinx KC-705, we synthesize the Aquila SoC @ 100MHz. Its Dhrystone number is 1.00 DMIPS/MHz and The CoreMark number is 2.07/MHz. Both benchmarks are compiled using GCC 10.2.0 and executed from the on-chip SRAM.
+Requires `vivado` and `openFPGALoader` in your `PATH`. Outputs are written to `hw/build/vivado/aquila_soc.bit`.
 
-# Synthesis of the Aquila SoC
-Aquila is developed and tested using Xilinx KC-705 development platform. Implementing an Aquila SoC would be fairly straightforward if you are familiar with the GUI IDE of Vivado. If you have to modify the boot ROM memory file, its source code and the build script is under sw/uartboot/. Please refer to the User’s Guide for more details about the Aquila SoC.
+```bash
+cd hw
+make                # Build bitstream (alias for make build)
+make rebuild        # Clean build artifacts and regenerate bitstream
+make flash          # Load bitstream into FPGA SRAM (volatile)
+make flash-persist  # Write bitstream to QSPI flash
+make clean          # Remove build directories and Vivado logs
 
-We will provide Vivado workspace for other less expensive platforms, such as the Arty A7-100, soon. However, KC-705 will be the main development platform for the Aquila SoCs.
+```
 
-# Simualtion of Aquila (Verilator)
+Makefile defaults (`VIVADO=vivado`, `BOARD=nexys_a7_100`, `LOADER=openFPGALoader -b $(BOARD)`, `LOADER_FLAGS="--enable-quad -f -r --verify"`) can be overridden on the command line, e.g.:
 
-Aquila provides verilator model for fast simulation and riscv-tests env for riscv-tests regression tests.
+```bash
+make VIVADO="vivado-vm exec vivado"
 
-Please see tb folder for more details.
+```
 
-# User's Guide
-A simple user's guide to Aquila is available [here](docs/aquila_manual.pdf).
+## Building & Uploading Software
 
-# Creation of the complete Vivado workspaces of Aquila
-To create the complete Vivado workspace for the Aquila SoC, you can use the hw/build.tcl script and follow the instructions [here](hw/readme.md).
+Requires a bare-metal `riscv32-unknown-elf` toolchain (`rv32ima` / `ilp32`) pointed to by the env var `RISCV`:
 
-We also have the tar files for previous versions of Aquila in the archive directory.
-- Aquila version [0.9 preview](archive/aquila_soc_0.9_preview.tgz). Tested with Vivado 2018.2 on Xilinx KC705.
+```bash
+RISCV=/usr make -C sw/Dhrystone
+python3 sw/scripts/uart_upload.py /dev/ttyUSB1 sw/Dhrystone/dhry.elf
 
-# Acknowledgment
-This work is partly funded by the Taiwan Semiconductor Research Institute (TSRI), National Applied Research Laboratories (NARL), Taiwan, ROC.
+```
 
-# Contact Info
-Embedded Intelligent Systems Lab (EISL)  
-Department of Computer Science  
-National Yang Ming Chiao Tung University  
-Hsinchu, Taiwan
+## License
 
-eisl.nctu-at-gmail
+Retains the upstream BSD-3-Clause LICENSE.
+
+```
